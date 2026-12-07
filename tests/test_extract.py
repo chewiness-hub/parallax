@@ -36,6 +36,11 @@ def test_unit_facts_tolerates_empty_output():
     assert extract.parse_unit_facts('') == {}
 
 
+def test_a_missing_command_is_not_an_error():
+    """macOS and Windows have no systemctl; the map must survive reading fewer sources."""
+    assert extract.sh('definitely-not-a-real-binary-xyz', '--version') == ''
+
+
 def test_read_text_tolerates_a_missing_source(tmp_path):
     assert extract.read_text(tmp_path / 'nope.md') == ''
 

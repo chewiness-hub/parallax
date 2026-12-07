@@ -45,7 +45,15 @@ WIDTH, HEIGHT = 960, 780
 
 
 def sh(*args) -> str:
-    return subprocess.run(list(args), capture_output=True, text=True).stdout
+    """Run a command, returning '' when it is not installed.
+
+    `systemctl` does not exist on macOS, Windows or a container without systemd, and the
+    extractor must still map the rest of the install rather than dying on the first read.
+    """
+    try:
+        return subprocess.run(list(args), capture_output=True, text=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ''
 
 
 def unit_rows(pattern: str) -> dict[str, list[str]]:

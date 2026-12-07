@@ -30,7 +30,9 @@ jobs or profiles maps to an empty page rather than an error.
 
 ## Quick start
 
-Python 3.10 or newer.
+Python 3.10 or newer. Developed and tested on Linux; the service half of the map needs
+`systemctl --user`, and on macOS or Windows everything else still builds (you just get no
+service nodes). Say which root you want, or it looks at `~/projects`.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
