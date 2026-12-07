@@ -64,6 +64,26 @@ const anchorOf = n => {
   return [(c.nx !== undefined ? c.nx : c.cx / 960) * W, (c.ny !== undefined ? c.ny : c.cy / 780) * H];
 };
 const islandAnchor = c => [(c.nx !== undefined ? c.nx : c.cx / 960) * W, (c.ny !== undefined ? c.ny : c.cy / 780) * H];
+// A small map drawn from island anchors lands as two lobes with a hole in the middle, because
+// the ring was sized for a bigger graph. Pull the anchors in toward their own centre so the
+// cluster reads as one thing; a dense map is left alone.
+if (nodes.length <= 40) {
+  const norm = n => n.anchor && n.anchor.length === 2
+    ? n.anchor : [(isl(n).nx ?? isl(n).cx / 960), (isl(n).ny ?? isl(n).cy / 780)];
+  const pairs = nodes.map(norm);
+  const mx = pairs.reduce((a, p) => a + p[0], 0) / pairs.length;
+  const my = pairs.reduce((a, p) => a + p[1], 0) / pairs.length;
+  const squish = (v, m) => m + (v - m) * 0.5;
+  nodes.forEach((n, i) => {
+    n.anchor = [squish(pairs[i][0], mx), squish(pairs[i][1], my)];
+  });
+  Object.values(islandOf).forEach(i => {
+    const nx = i.nx !== undefined ? i.nx : i.cx / 960;
+    const ny = i.ny !== undefined ? i.ny : i.cy / 780;
+    i.nx = squish(nx, mx);
+    i.ny = squish(ny, my);
+  });
+}
 
 /* ---------------- time + lens ---------------- */
 const currentDate = () => DATES[dateIdx];
@@ -102,6 +122,15 @@ function layoutInit() {
     n.y = ay + Math.sin(i * 2.399963) * 14;
     n.vx = n.vy = 0;
   });
+
+  if (nodes.length <= 40) {
+    // a small map seeded from island anchors lands as two lobes with a hole between them;
+    // compact it around its own centre so it reads as one cluster
+    const mx = nodes.reduce((a, n) => a + n.x, 0) / nodes.length;
+    const my = nodes.reduce((a, n) => a + n.y, 0) / nodes.length;
+    const pull = 0.45;
+    nodes.forEach(n => { n.x = mx + (n.x - mx) * pull; n.y = my + (n.y - my) * pull; });
+  }
 }
 
 function step() {
@@ -269,7 +298,7 @@ function draw() {
 
   const boxes = [];
   nodes.forEach(n => { if (visible(n)) boxes.push([n.x - n.r - 1.5, n.y - n.r - 1.5, 2 * n.r + 3, 2 * n.r + 3]); });
-  const fs = 11.2 / Math.max(.75, view.k * .95);   // ~11.8px on screen at any zoom
+  const fs = 10.2 / Math.max(.75, view.k * .95);   // ~10.7px on screen at any zoom
   ctx.font = `400 ${fs}px ui-monospace,Menlo,monospace`;
   const placed = [];
   labels.filter(([, strong]) => !strong).sort((a, b) => b[0].r - a[0].r).forEach(([n]) => {
@@ -296,13 +325,13 @@ function draw() {
   });
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,.98)';
-  ctx.shadowBlur = 9;
+  ctx.shadowBlur = 5;
   // a dark stroke behind the glyphs, so a label stays readable over the grid and scanlines
-  ctx.lineWidth = 2.6;
-  ctx.strokeStyle = 'rgba(2,7,12,.92)';
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(2,7,12,.75)';
   ctx.lineJoin = 'round';
-  ctx.globalAlpha = 1;              // labels never inherit the node layer's fade
-  ctx.fillStyle = '#e6f2fb';
+  ctx.globalAlpha = .92;            // labels never inherit the node layer's fade
+  ctx.fillStyle = '#c3d8e8';
   placed.forEach(([t, x, y]) => { ctx.strokeText(t, x, y); ctx.fillText(t, x, y); });
   ctx.restore();
 
@@ -529,7 +558,9 @@ document.getElementById('bLab').onclick = e => {
   draw();
 };
 document.getElementById('bSim').onclick = () => {
-  layoutInit(); warm(260); userMovedView = false; fitView(); draw();
+  frozen = false; layoutInit(); warm(260); userMovedView = false; fitView();
+  setTimeout(() => { frozen = true; if (!userMovedView) { fitView(); draw(); } }, 700);
+  draw();
 };
 
 const qInput = document.getElementById('q');
@@ -569,6 +600,8 @@ function warm(n) { for (let i = 0; i < n; i++) step(); }
 // part of that box, and at k=1 it floats in the middle with most of the canvas empty. Called
 // after the first settle and after a re-layout, never after the user has moved the view.
 let userMovedView = false;
+let frozen = false;
+const median = a => { const s = [...a].sort((p, q) => p - q); return s.length ? s[s.length >> 1] : 0; };
 function fitView(maxK = 2.4) {
   const vis = nodes.filter(visible);
   if (!vis.length) return;
@@ -582,9 +615,13 @@ function fitView(maxK = 2.4) {
     (W - 2 * padX) / Math.max(1, x1 - x0),
     (bottom - top) / Math.max(1, y1 - y0)));
   view.k = k;
-  // screen = world * k + view + W/2, so this centres the content on the canvas
-  view.x = -(x0 + x1) / 2 * k;
-  view.y = (top + bottom) / 2 - H / 2 - (y0 + y1) / 2 * k;
+  // The draw transform is translate(view + W/2) * scale(k) * translate(-W/2), so a world point
+  // lands at (p - W/2) * k + view + W/2. Centre the mass of nodes through that, not through
+  // p * k, or the whole graph sits half a canvas off to the upper left.
+  const cx = vis.reduce((a, n) => a + n.x, 0) / vis.length;
+  const cy = vis.reduce((a, n) => a + n.y, 0) / vis.length;
+  view.x = -(cx - W / 2) * k;
+  view.y = (top + bottom) / 2 - H / 2 - (cy - H / 2) * k;
 }
 
 
@@ -615,13 +652,13 @@ layoutInit();
 warm(280);
 fitView();
 // the sim keeps nudging nodes for another second or so; refit once it has settled
-setTimeout(() => { if (!userMovedView) { fitView(); draw(); } }, 1400);
+setTimeout(() => { frozen = true; if (!userMovedView) { fitView(); draw(); } }, 1400);
 paintLenses();
 draw();
 
 let lastT = 0;
 function anim(t) {
-  if (t - lastT > 26) { lastT = t; step(); draw(); }
+  if (t - lastT > 26) { lastT = t; if (!frozen) step(); draw(); }
   requestAnimationFrame(anim);
 }
 requestAnimationFrame(anim);
