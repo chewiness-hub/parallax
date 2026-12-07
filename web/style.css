@@ -7,7 +7,7 @@
     color:var(--ink);border:1px solid rgba(53,230,255,.12)}
   #c{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
   .scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(120,220,255,.026) 0 1px,transparent 1px 3px);mix-blend-mode:screen}
-  .vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(78% 62% at 50% 48%,transparent 45%,rgba(0,0,0,.5) 100%)}
+  .vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(78% 62% at 50% 48%,transparent 52%,rgba(0,0,0,.3) 100%)}
   .hud{position:absolute;pointer-events:none;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);z-index:3}
   .br{position:absolute;width:26px;height:26px;border:1px solid var(--line);pointer-events:none;z-index:3}
   .br.tl{top:10px;left:10px;border-right:0;border-bottom:0}

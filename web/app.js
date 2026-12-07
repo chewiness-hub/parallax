@@ -37,6 +37,8 @@ const nodes = DATA.nodes.map(n => ({
   lens: n.lens || ['live'],
   events: n.events || []
 }));
+// a small map has room for every label; a dense one would turn into a word cloud
+if (nodes.length <= 40) labelMode = 2;
 const byId = {};
 nodes.forEach(n => { byId[n.id] = n; });
 
@@ -267,7 +269,7 @@ function draw() {
 
   const boxes = [];
   nodes.forEach(n => { if (visible(n)) boxes.push([n.x - n.r - 1.5, n.y - n.r - 1.5, 2 * n.r + 3, 2 * n.r + 3]); });
-  const fs = 9.6 / Math.max(.75, view.k * .95);
+  const fs = 11.2 / Math.max(.75, view.k * .95);   // ~11.8px on screen at any zoom
   ctx.font = `400 ${fs}px ui-monospace,Menlo,monospace`;
   const placed = [];
   labels.filter(([, strong]) => !strong).sort((a, b) => b[0].r - a[0].r).forEach(([n]) => {
@@ -294,10 +296,14 @@ function draw() {
   });
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,.98)';
-  ctx.shadowBlur = 6;
-  ctx.fillStyle = '#c3dcee';
-  ctx.globalAlpha = .74;
-  placed.forEach(([t, x, y]) => ctx.fillText(t, x, y));
+  ctx.shadowBlur = 9;
+  // a dark stroke behind the glyphs, so a label stays readable over the grid and scanlines
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = 'rgba(2,7,12,.92)';
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = 1;              // labels never inherit the node layer's fade
+  ctx.fillStyle = '#e6f2fb';
+  placed.forEach(([t, x, y]) => { ctx.strokeText(t, x, y); ctx.fillText(t, x, y); });
   ctx.restore();
 
   const strong = locked || hover;
@@ -350,6 +356,7 @@ const pointerPos = ev => {
 
 function applyZoom(k, px, py) {
   const before = toWorld(px, py);
+  userMovedView = true;
   view.k = Math.max(.4, Math.min(3.4, k));
   const after = toWorld(px, py);
   view.x += (after.x - before.x) * view.k;
@@ -514,13 +521,16 @@ document.getElementById('bEdge').onclick = e => {
   e.currentTarget.classList.toggle('on', showEdges);
   draw();
 };
+document.getElementById('bLab').textContent = ['labels: off', 'labels: key', 'labels: all'][labelMode];
 document.getElementById('bLab').onclick = e => {
   labelMode = (labelMode + 1) % 3;
   e.currentTarget.textContent = ['labels: off', 'labels: key', 'labels: all'][labelMode];
   e.currentTarget.classList.toggle('on', labelMode > 0);
   draw();
 };
-document.getElementById('bSim').onclick = () => { layoutInit(); warm(260); draw(); };
+document.getElementById('bSim').onclick = () => {
+  layoutInit(); warm(260); userMovedView = false; fitView(); draw();
+};
 
 const qInput = document.getElementById('q');
 qInput.oninput = () => { query = qInput.value; draw(); };
@@ -551,9 +561,32 @@ function resize() {
     const sx = W / prevW, sy = H / prevH;
     nodes.forEach(n => { n.x *= sx; n.y *= sy; n.vx = n.vy = 0; });
   }
+  if (!userMovedView) fitView();
   draw();
 }
 function warm(n) { for (let i = 0; i < n; i++) step(); }
+// Fit the settled graph to the frame. Anchors normalise to 0..1 but a 17-node map uses only
+// part of that box, and at k=1 it floats in the middle with most of the canvas empty. Called
+// after the first settle and after a re-layout, never after the user has moved the view.
+let userMovedView = false;
+function fitView(maxK = 2.4) {
+  const vis = nodes.filter(visible);
+  if (!vis.length) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  vis.forEach(n => {
+    x0 = Math.min(x0, n.x - n.r); x1 = Math.max(x1, n.x + n.r);
+    y0 = Math.min(y0, n.y - n.r); y1 = Math.max(y1, n.y + n.r);
+  });
+  const padX = 56, top = HUD_TOP + 42, bottom = H - 116;   // keep clear of the pills
+  const k = Math.max(0.5, Math.min(maxK,
+    (W - 2 * padX) / Math.max(1, x1 - x0),
+    (bottom - top) / Math.max(1, y1 - y0)));
+  view.k = k;
+  // screen = world * k + view + W/2, so this centres the content on the canvas
+  view.x = -(x0 + x1) / 2 * k;
+  view.y = (top + bottom) / 2 - H / 2 - (y0 + y1) / 2 * k;
+}
+
 
 const legend = {};
 nodes.forEach(n => { legend[n.kind] = (legend[n.kind] || 0) + 1; });
@@ -580,6 +613,9 @@ new ResizeObserver(() => {
 resize();
 layoutInit();
 warm(280);
+fitView();
+// the sim keeps nudging nodes for another second or so; refit once it has settled
+setTimeout(() => { if (!userMovedView) { fitView(); draw(); } }, 1400);
 paintLenses();
 draw();
 
