@@ -652,7 +652,13 @@ layoutInit();
 warm(280);
 fitView();
 // the sim keeps nudging nodes for another second or so; refit once it has settled
-setTimeout(() => { frozen = true; if (!userMovedView) { fitView(); draw(); } }, 1400);
+// Layout settles late in a browser: the standalone class lands after the first script run,
+// fonts arrive, a scrollbar appears. Refit a few times while nobody has taken the view over,
+// instead of trusting the size we happened to measure on the first tick.
+const refit = () => { if (!userMovedView) { fitView(); draw(); } };
+setTimeout(() => { frozen = true; refit(); }, 1400);
+setTimeout(refit, 3000);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
 paintLenses();
 draw();
 
