@@ -45,10 +45,10 @@ def test_enabled_reflects_the_disabled_set(skills):
 
 
 def test_ghosts_are_usage_without_a_file(usage, skills):
-    assert sorted(sources.ghosts(skills, usage)) == ['stocks']
+    assert sorted(sources.ghosts(skills, usage)) == ['retired-widget']
 
 
 def test_ghost_carries_its_last_use(usage, skills):
-    g = sources.ghosts(skills, usage)['stocks']
-    assert g['uses'] == 18
-    assert g['last_used'] == '2026-11-08'
+    g = sources.ghosts(skills, usage)['retired-widget']
+    assert g['uses'] == 3
+    assert g['last_used'] == '2026-11-16'

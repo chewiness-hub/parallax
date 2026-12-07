@@ -22,9 +22,11 @@ def test_create_event_sets_first_seen():
     assert h['voice-wake-word-pipelines']['date_known'] is True
 
 
-def test_mtime_only_is_known_but_has_no_events():
+def test_mtime_alone_is_not_a_birth_date():
+    """An edit says when a skill was last touched, so it may suggest a sighting, not a date."""
     h = history.build([], [], {'pdf': day(2026, 11, 9)})
-    assert h['pdf']['date_known'] is True
+    assert h['pdf']['date_known'] is False
+    assert h['pdf']['first_seen'] == '2026-11-09'
     assert h['pdf']['events'] == []
 
 
@@ -45,9 +47,11 @@ def test_tool_events_count_as_activity_and_can_beat_mtime():
     assert h['pdf']['events'] == ['2026-11-04']
 
 
-def test_first_seen_is_the_earliest_source():
+def test_first_seen_comes_from_a_record_and_mtime_does_not_backdate_it():
+    """A record says when the skill appeared; an earlier mtime is only when it was last edited."""
     h = history.build([ev('2026-11-10T00:00:00+00:00', 'create', 'pdf')], [], {'pdf': day(2026, 11, 9)})
-    assert h['pdf']['first_seen'] == '2026-11-09'
+    assert h['pdf']['first_seen'] == '2026-11-10'
+    assert h['pdf']['date_known'] is True
 
 
 def test_write_file_events_prove_existence_too():

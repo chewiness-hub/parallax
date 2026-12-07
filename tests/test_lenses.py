@@ -49,7 +49,7 @@ def test_stopped_service_without_timer_is_disabled():
 
 
 def test_ghost_is_removed_only():
-    n = {'id': 'removed:stocks', 'kind': 'removed', 'enabled': False}
+    n = {'id': 'removed:retired-widget', 'kind': 'removed', 'enabled': False}
     assert lenses.tag(n, {}, TODAY, RULES) == ['removed']
 
 

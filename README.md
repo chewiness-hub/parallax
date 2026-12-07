@@ -105,9 +105,9 @@ feed those edges, each keeping the matched line as its receipt:
 | a skill body naming the directory | skill → dir | a receipts skill naming `receipts/` |
 | the directory's own docs naming another project by path | dir → dir | a handoff note naming `~/code/other-project` |
 | the directory's own docs citing a skill by path | dir → skill | `.hermes/skills/…/SKILL.md` |
-| a name match: directory and skill share the name | dir → skill | `property-3d/` ↔ `property-3d-reconstruction` |
+| a name match: directory and skill share the name | dir → skill | `model-3d/` ↔ `model-3d-reconstruction` |
 | a unit's `ExecStart`/`WorkingDirectory`, or a cron script | service / job → dir | `weekly_digest.py` → `digest/` |
-| a memory fact naming the directory | fact → dir | a note mentioning `voice-gate` |
+| a memory fact naming the directory | fact → dir | a note mentioning `mic-gate` |
 
 A directory with no such evidence stays on the outer belt as "no recorded relationship". That
 is a finding, not a rendering fault: nothing in the install names it. An empty directory gets

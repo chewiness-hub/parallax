@@ -3,7 +3,7 @@
 `measured` edges need a receipt: a literal path, directory, unit, script or skill name
 appearing in a body block, with the matched line stored on the edge. Matches whose
 surroundings are a URL are rejected, and frontmatter is never scanned — the v1 spike
-produced `songsee → github` purely because songsee's homepage is a github.com link.
+produced `artpipe → github` purely because artpipe's homepage is a github.com link.
 
 `similar` edges come from TF-IDF cosine over the documents. They are inferences, carry no
 provenance, and must be rendered in their own style.
@@ -226,7 +226,7 @@ def profile_links(nodes: list[dict], profiles: dict[str, dict]) -> list[dict]:
 def _label_re(label: str) -> re.Pattern:
     """Match a hyphen/underscore label against prose that spells it with spaces.
 
-    ``sweet-dreams`` has to hit the sentence "Sweet Dreams weekly"; a literal token
+    ``nightly-report`` has to hit the sentence "Sweet Dreams weekly"; a literal token
     comparison never does, which left every such mention unlinked.
     """
     parts = [re.escape(p) for p in re.split(r'[-_\s]+', label.strip()) if p]
@@ -234,11 +234,11 @@ def _label_re(label: str) -> re.Pattern:
 
 
 def _aliases(nodes: list[dict]) -> dict[str, str]:
-    """First word of a multi-word label, when it is long and unambiguous ("Graphitale").
+    """First word of a multi-word label, when it is long and unambiguous ("Meridian").
 
-    A memory entry says "Graphitale", never "Graphitale-SaaS". Only a segment of eight or
+    A memory entry says "Meridian", never "acme-web". Only a segment of eight or
     more characters qualifies, and only when exactly one node owns it, so "session" from
-    session-handoff-package never becomes a magnet.
+    handoff-pack never becomes a magnet.
     """
     owners: dict[str, set[str]] = {}
     for n in nodes:
@@ -253,7 +253,7 @@ def _aliases(nodes: list[dict]) -> dict[str, str]:
 def mentions(nodes: list[dict], texts: dict[str, str], cap: int = 3) -> list[dict]:
     """fact -> the directory, service, skill or job it names outright.
 
-    A memory line that says "voice-gate is parked" is a measured mention, and it is the only
+    A memory line that says "mic-gate is parked" is a measured mention, and it is the only
     thing connecting a project directory that no skill and no unit refers to.
     """
     targets = {n['label'].replace('.service', '').replace('.timer', ''): n['id'] for n in nodes
@@ -286,7 +286,7 @@ def mentions(nodes: list[dict], texts: dict[str, str], cap: int = 3) -> list[dic
 def name_links(nodes: list[dict]) -> list[dict]:
     """project directory -> skill, when the two carry the same name.
 
-    `session-handoff-package/` on disk and the `session-handoff-package` skill are one
+    `handoff-pack/` on disk and the `handoff-pack` skill are one
     subject with two artefacts. The name is the evidence, so the receipt says so.
     """
     dirs = [n for n in nodes if n.get('kind') in ('project', 'artifact')]

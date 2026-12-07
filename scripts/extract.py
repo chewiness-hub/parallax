@@ -64,7 +64,7 @@ def unit_rows(pattern: str) -> dict[str, list[str]]:
 
 
 def parse_unit_facts(text: str) -> dict[str, dict]:
-    """Parse `systemctl show -p Id -p ExecStart -p WorkingDirectory` output.
+    """Parse `systemctl show -p Id -p ExecStart -p WorkingDirectory -p TriggeredBy` output.
 
     Properties are alphabetical and units are separated by a blank line, so ``Id=`` arrives
     *after* the values it belongs to. Keying off the block, not the last Id seen, is what keeps
@@ -74,7 +74,7 @@ def parse_unit_facts(text: str) -> dict[str, dict]:
     """
     facts: dict[str, dict] = {}
     for block in text.split('\n\n'):
-        unit, rec = None, {'exec': '', 'workdir': ''}
+        unit, rec = None, {'exec': '', 'workdir': '', 'triggered_by': ''}
         for line in block.splitlines():
             key, _, val = line.partition('=')
             if key == 'Id':
@@ -83,17 +83,27 @@ def parse_unit_facts(text: str) -> dict[str, dict]:
                 rec['exec'] = val
             elif key == 'WorkingDirectory':
                 rec['workdir'] = val
+            elif key == 'TriggeredBy':
+                rec['triggered_by'] = val.strip()
         if unit:
             facts[unit] = rec
     return facts
 
 
 def unit_facts(names: list[str]) -> dict[str, dict]:
-    """ExecStart and WorkingDirectory per unit, in one systemctl call."""
+    """ExecStart, WorkingDirectory and TriggeredBy per unit, in one systemctl call."""
     if not names:
         return {}
     return parse_unit_facts(
-        sh('systemctl', '--user', 'show', *names, '-p', 'Id', '-p', 'ExecStart', '-p', 'WorkingDirectory'))
+        sh('systemctl', '--user', 'show', *names, '-p', 'Id', '-p', 'ExecStart',
+           '-p', 'WorkingDirectory', '-p', 'TriggeredBy'))
+
+
+def write_atomic(path: Path, text: str) -> None:
+    """Replace *path* in one step: a request must never be served a half-written file."""
+    tmp = path.with_name(f'.{path.name}.{os.getpid()}.tmp')
+    tmp.write_text(text)
+    os.replace(tmp, path)
 
 
 def read_text(path: Path) -> str:
@@ -195,17 +205,21 @@ def main(out: Path | None = None) -> None:
     # look like the same entity (and every label-based lookup picks whichever came first)
     skill_names = {n['label'] for n in nodes if n['kind'] == 'skill'}
     for p in sorted(PROJECTS.iterdir() if PROJECTS.is_dir() else []):
-        if p.name == 'parallax':
+        if p.resolve() == ROOT:          # never map this tool's own checkout
             continue
         label = p.name if p.name not in skill_names else f'{p.name} dir'
-        mt = p.stat().st_mtime
-        if p.is_dir():
-            size = sum(f.stat().st_size for f in p.rglob('*') if f.is_file())
-            add(f'proj:{p.name}', label=label, kind='project', cat='project',
-                desc=f'{size / 1e6:.1f} MB', path=str(p), mtime=round(mt))
-        else:
-            add(f'art:{p.name}', label=label, kind='artifact', cat='project',
-                desc=f'{p.stat().st_size / 1e3:.0f} KB', path=str(p), mtime=round(mt))
+        try:
+            mt = p.stat().st_mtime
+            if p.is_dir():
+                size = sum(f.stat().st_size for f in p.rglob('*') if f.is_file())
+                add(f'proj:{p.name}', label=label, kind='project', cat='project',
+                    desc=f'{size / 1e6:.1f} MB', path=str(p), mtime=round(mt))
+            else:
+                add(f'art:{p.name}', label=label, kind='artifact', cat='project',
+                    desc=f'{p.stat().st_size / 1e3:.0f} KB', path=str(p), mtime=round(mt))
+        except OSError:
+            # a dangling symlink or an unreadable entry is not a reason to fail the whole map
+            continue
 
     # ---- cron jobs
     cron_text = {}
@@ -229,13 +243,16 @@ def main(out: Path | None = None) -> None:
         cron_text[node['id']] = cron_blob(job)
 
     # ---- systemd units
-    timers = {ln.split()[0] for ln in sh('systemctl', '--user', 'list-timers', '--all',
-                                         '--no-legend', '--plain').splitlines() if ln.strip()}
+    # `list-timers --plain` starts each row with the weekday, so the unit name is the
+    # second-to-last field; reading field 0 collected {"Mon","Tue",...} and every
+    # timer-driven service looked switched off.
+    timers = {ln.split()[-2] for ln in sh('systemctl', '--user', 'list-timers', '--all',
+                                          '--no-legend', '--plain').splitlines() if len(ln.split()) >= 2}
     units = {}
     parts_of = unit_rows(settings.UNIT_GLOB)
     facts = unit_facts(list(parts_of))
     if not settings.UNIT_GLOB:
-        # no explicit scope: keep the units that actually point inside the estate root
+        # no explicit scope: keep the units that actually point inside the project root
         facts = {u: f for u, f in facts.items()
                  if str(PROJECTS) in f['exec'] + ' ' + f['workdir']}
     # a timer that drives a oneshot service is not a second entity: fold it into the service
@@ -244,7 +261,8 @@ def main(out: Path | None = None) -> None:
         parts = parts_of[unit]
         base = unit.split('.')[0]
         enabled = sh('systemctl', '--user', 'is-enabled', unit).strip() in ('enabled', 'static')
-        timer_active = any(t.startswith(base) for t in timers)
+        timer_active = bool(facts[unit].get('triggered_by')) or any(
+            t.split('.')[0] == base for t in timers)
         units[unit] = facts[unit]
         node = {'id': f'svc:{unit}', 'label': base, 'kind': 'service', 'cat': 'service',
                 'enabled': enabled or timer_active, 'timer_active': timer_active,
@@ -316,7 +334,7 @@ def main(out: Path | None = None) -> None:
         },
     }
     target = out or OUT
-    target.write_text(json.dumps(data))
+    write_atomic(target, json.dumps(data))
     n = len(nodes)
     e = len(all_edges)
     print(settings.describe())
@@ -353,11 +371,31 @@ def _safe_text(path: Path) -> str:
 def cron_blob(job: dict) -> str:
     """A cron job's prompt, plus whatever its wrapper script says."""
     parts = [str(job.get('prompt') or '')]
+    scripts = (H / 'scripts').resolve()
     for key in ('script', 'monitor_script'):
         name = job.get(key)
-        if name:
-            parts.append(str(name) + '\n' + _safe_text(H / 'scripts' / name))
+        if not name:
+            continue
+        path = (scripts / str(name)).resolve()
+        if scripts not in path.parents:      # a job may not point outside ~/.hermes/scripts
+            continue
+        parts.append(str(name) + '\n' + _safe_text(path))
     return '\n'.join(p for p in parts if p)
+
+
+def _text_files(root: Path):
+    """Text files under *root*, pruning heavy directories instead of filtering after the walk.
+
+    `rglob('*')` descends into node_modules and .git and only then discards them, which on a
+    large checkout costs seconds per rebuild.
+    """
+    import os
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for name in sorted(filenames):
+            f = Path(dirpath) / name
+            if f.suffix.lower() in TEXT_EXT:
+                yield f
 
 
 def doc_texts(nodes: list[dict], cron_text: dict[str, str]) -> dict[str, list[str]]:
@@ -371,16 +409,15 @@ def doc_texts(nodes: list[dict], cron_text: dict[str, str]) -> dict[str, list[st
     for n in nodes:
         if n.get('kind') == 'project' and n.get('path'):
             texts = []
-            for f in sorted(Path(n['path']).rglob('*')):
-                if len(texts) >= MAX_DOC_FILES:
-                    break
-                if not f.is_file() or f.suffix.lower() not in TEXT_EXT:
-                    continue
-                if SKIP_DIRS & set(f.parts):
-                    continue
-                t = _safe_text(f)
-                if t:
-                    texts.append(t)
+            try:
+                for f in _text_files(Path(n['path'])):
+                    if len(texts) >= MAX_DOC_FILES:
+                        break
+                    t = _safe_text(f)
+                    if t:
+                        texts.append(t)
+            except OSError:
+                pass
             if texts:
                 docs[n['id']] = texts
         elif n.get('kind') == 'artifact' and n.get('path'):

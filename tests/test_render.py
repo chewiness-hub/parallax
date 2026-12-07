@@ -14,13 +14,28 @@ import render  # noqa: E402
 
 @pytest.fixture(scope='module')
 def built(tmp_path_factory):
-    """Build in a scratch tree from the committed fixture data, never from a live estate."""
-    tree = tmp_path_factory.mktemp('build')
-    shutil.copytree(ROOT / 'web', tree / 'web')
+    """Build in a scratch tree from the committed fixture data, never from a live install."""
+    return render.build(tree_from(tmp_path_factory.mktemp('build')))
+
+
+def tree_from(base: pathlib.Path) -> pathlib.Path:
+    """A buildable tree: this repo's web/ and assets/, plus the fixture snapshot."""
+    shutil.copytree(ROOT / 'web', base / 'web')
     if (ROOT / 'assets').is_dir():
-        shutil.copytree(ROOT / 'assets', tree / 'assets')
-    shutil.copy(ROOT / 'tests' / 'fixtures' / 'parallax-data.json', tree / 'parallax-data.json')
-    return render.build(tree)
+        shutil.copytree(ROOT / 'assets', base / 'assets')
+    shutil.copy(ROOT / 'tests' / 'fixtures' / 'parallax-data.json', base / 'parallax-data.json')
+    return base
+
+
+def test_data_cannot_close_the_script_tag(tmp_path):
+    """Skill text is written by other people; `</script>` in it must not become markup."""
+    tree = tree_from(tmp_path)
+    data = json.loads((tree / 'parallax-data.json').read_text())
+    data['nodes'][0]['desc'] = '</script><img src=x onerror=alert(1)>'
+    (tree / 'parallax-data.json').write_text(json.dumps(data))
+    html = render.build(tree)[0].read_text()
+    assert html.count('</script>') == 1
+    assert '<img src=x' not in html
 
 
 def test_output_is_self_contained(built):
