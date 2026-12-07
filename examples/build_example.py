@@ -93,10 +93,10 @@ def make_fixture(base: Path) -> tuple[Path, Path]:
 
 def _rewrite_paths(data: Path, home: Path, tree: Path) -> None:
     """Show the fixture's own temp paths as `~/.hermes/...` and `~/code/...` in the demo data."""
-    payload = json.loads(data.read_text())
+    payload = json.loads(data.read_text(encoding='utf-8'))
     text = json.dumps(payload, indent=1)
     text = text.replace(str(tree), '~/code').replace(str(home), '~/.hermes')
-    data.write_text(json.dumps(json.loads(text)))
+    data.write_text(json.dumps(json.loads(text)), encoding='utf-8')
 
 
 def main() -> None:
