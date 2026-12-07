@@ -1,0 +1,38 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>PARALLAX</title>
+<style>
+<!--{{ART}}-->
+<!--{{CSS}}-->
+</style></head><body>
+<div id="stage">
+  <div id="art"></div>
+  <canvas id="c"></canvas>
+  <div class="vig"></div><div class="scan"></div>
+  <div class="br tl"></div><div class="br tr"></div><div class="br bl"></div><div class="br br2"></div>
+
+  <div class="hud" id="title"><b>PARALLAX</b><span>cortex map · skills · memory · projects · services</span></div>
+  <div class="hud" id="stats"></div>
+
+  <div id="controls">
+    <input id="q" placeholder="filter…">
+    <button class="btn on" id="bLab">labels: key</button>
+    <button class="btn on" id="bEdge">links</button>
+    <button class="btn" id="bSim">re-layout</button>
+  </div>
+  <div id="lenses"></div>
+
+  <div id="timerail">
+    <label for="slider">time</label>
+    <input id="slider" type="range" min="0" step="1" value="0">
+    <div id="dateLabel">—</div>
+    <div id="dateSub"></div>
+    <button class="btn on" id="bToday">today</button>
+  </div>
+
+  <div id="legend"></div>
+  <div class="hud" id="hints">dbl-click to lock · drag · scroll to zoom · click a node</div>
+  <div id="panel"><div class="x" id="px">✕</div><div id="pbody"></div></div>
+</div>
+<script>
+<!--{{JS}}-->
+</script></body></html>

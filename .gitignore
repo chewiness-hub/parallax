@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# The extracted snapshot and the built page are per-machine material. Never commit them.
+/parallax-data.json
+/parallax.html
