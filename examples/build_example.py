@@ -18,42 +18,50 @@ OUT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 SKILLS = {
-    ('graphics', 'rendering'): (
-        'Draw a force-directed graph on a canvas, with labels placed by collision.',
-        'The demo projects under `~/code/alpha` use this for their bloom pass.'),
-    ('graphics', 'typography'): (
-        'Pair a display face with a mono face and keep the label budget honest.',
-        'Used by rendering whenever a label would overlap another.'),
-    ('data', 'data-shaping'): (
-        'Turn records into nodes and edges, keeping the line that proves each link.',
-        'Reads the raw store, writes `data.json` next to the page.'),
-    ('data', 'provenance'): (
-        'Every measured edge carries a snippet; an inference is never drawn as a fact.',
-        'Rejects a match whose surroundings are a URL or inline code.'),
-    ('ops', 'deploy'): (
-        'Ship a loopback service behind a tunnel you already trust.',
-        'Serves `~/code/alpha` on 127.0.0.1 and is mounted at a path.'),
-    ('ops', 'backup'): (
-        'Snapshot the curated state nightly and keep the last fourteen days.',
-        'Skips the clone at `~/code/beta` because it is rebuilt from git.'),
+    ('writing', 'notes-summary'): (
+        'Turn meeting notes into the decisions and the questions nobody answered.',
+        'Writes each summary into `~/code/notes`.'),
+    ('writing', 'email-drafts'): (
+        'Draft a reply in the house voice, short and specific.',
+        'Never sends anything. A human reads the draft first.'),
+    ('code', 'code-review'): (
+        'Review a diff for bugs and missing tests before it lands.',
+        'Reads the checkout at `~/code/website` and writes findings beside it.'),
+    ('code', 'test-runner'): (
+        'Find the project test recipe and run it.',
+        'Same root as code-review, and it stops at the first failure.'),
+    ('ops', 'backup-check'): (
+        'Restore last night backup somewhere temporary and check the file count.',
+        'Skips the clone in `~/code/archive`, which is rebuilt from git anyway.'),
+    ('ops', 'deploy-site'): (
+        'Ship a static site behind a tunnel you already trust.',
+        'Serves the build in `~/code/website/dist` from loopback.'),
+    ('media', 'photo-tidy'): (
+        'Sort photos into year and month folders, drop the duplicates.',
+        'Moves nothing until asked, and keeps originals in place.'),
+    ('research', 'web-research'): (
+        'Prefer primary sources, keep the citation, date every claim.',
+        'Writes findings under `~/code/notes/research`.'),
 }
 
 PROJECTS = {
-    'alpha': 'alpha owns the renderer. It reads `~/code/beta` for the shared theme,\n'
-             'and the canvas work follows `.hermes/skills/graphics/rendering/SKILL.md`.\n',
-    'beta': 'beta holds the theme tokens and nothing else.\n',
-    'gamma': '',
+    'website': 'The public site. Sources in `src/`, build output in `dist/`, and the deploy\n'
+               'steps follow `.hermes/skills/ops/deploy-site/SKILL.md`.\n',
+    'notes': 'Research output and meeting summaries land here. See `~/code/website` for the\n'
+             'site that publishes some of it.\n',
+    'invoices': 'Bookkeeping, one folder per year.\n',
+    'archive': '',
 }
 
-MEMORIES = ['alpha is the active project; do not rename its directory.\n'
-            '§\nbeta is a dependency of alpha, not a separate product.\n',
-            'A weekly digest touches beta every Monday.\n']
+MEMORIES = ['notes is where research output lands. Do not delete it in a cleanup.\n'
+            '§\nThe website deploy is behind a tunnel, not a public URL.\n',
+            'Prefers plain prose over bullet lists in written documents.\n']
 
 CRON = {'jobs': [{
-    'id': 'demo-digest', 'name': 'weekly digest', 'enabled': True,
-    'schedule_display': '0 9 * * 1', 'created_at': '2026-11-21T09:00:00Z',
-    'last_run_at': '2026-12-01T09:00:00Z', 'last_status': 'ok',
-    'prompt': 'Summarise activity in ~/code/beta and post it.',
+    'id': 'demo-backup', 'name': 'nightly backup check', 'enabled': True,
+    'schedule_display': '0 3 * * *', 'created_at': '2026-11-21T09:00:00Z',
+    'last_run_at': '2026-12-06T03:00:00Z', 'last_status': 'ok',
+    'prompt': 'Check that last night backup of ~/code/notes restored.', 'script': 'check_backup.py',
 }]}
 
 
@@ -63,14 +71,19 @@ def make_fixture(base: Path) -> tuple[Path, Path]:
         d = home / 'skills' / cat / name
         d.mkdir(parents=True)
         (d / 'SKILL.md').write_text(f'---\nname: {name}\ndescription: "{desc}"\n---\n# {name}\n\n{body}\n')
+    (home / 'scripts').mkdir()
+    (home / 'scripts' / 'check_backup.py').write_text(
+        '"""Restore the nightly backup of ~/code/notes and count files."""\n')
     (home / 'skills' / '.usage.json').write_text(json.dumps({
-        'rendering': {'use_count': 14, 'last_used_at': '2026-12-06T10:00:00Z'},
-        'typography': {'use_count': 2, 'last_used_at': '2026-11-19T10:00:00Z'},
-        'data-shaping': {'use_count': 9, 'last_used_at': '2026-12-04T10:00:00Z'},
-        'provenance': {'use_count': 6, 'last_used_at': '2026-12-02T10:00:00Z'},
-        'deploy': {'use_count': 3, 'last_used_at': '2026-11-28T10:00:00Z'},
-        'backup': {'use_count': 1, 'last_used_at': '2026-11-14T10:00:00Z'},
-        'retired-widget': {'use_count': 4, 'last_used_at': '2026-11-16T10:00:00Z'},
+        'notes-summary': {'use_count': 21, 'last_used_at': '2026-12-06T10:00:00Z'},
+        'email-drafts': {'use_count': 8, 'last_used_at': '2026-12-05T10:00:00Z'},
+        'code-review': {'use_count': 17, 'last_used_at': '2026-12-06T08:00:00Z'},
+        'test-runner': {'use_count': 12, 'last_used_at': '2026-12-04T10:00:00Z'},
+        'backup-check': {'use_count': 5, 'last_used_at': '2026-12-02T10:00:00Z'},
+        'deploy-site': {'use_count': 3, 'last_used_at': '2026-11-28T10:00:00Z'},
+        'photo-tidy': {'use_count': 2, 'last_used_at': '2026-11-21T10:00:00Z'},
+        'web-research': {'use_count': 9, 'last_used_at': '2026-12-03T10:00:00Z'},
+        'old-newsletter': {'use_count': 4, 'last_used_at': '2026-11-16T10:00:00Z'},
     }))
     (home / 'skills' / '.curator_ledger.jsonl').write_text(''.join(
         json.dumps({'ts': f'2026-11-{10 + i:02d}T00:00:00Z', 'action': 'created',
