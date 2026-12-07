@@ -164,7 +164,7 @@ def unit_links(nodes: list[dict], units: dict[str, dict]) -> list[dict]:
     out, seen = [], set()
     for unit, info in units.items():
         svc = f'svc:{unit}'
-        blob = ' '.join(str(info.get(k) or '') for k in ('exec', 'workdir'))
+        blob = _hay(' '.join(str(info.get(k) or '') for k in ('exec', 'workdir')))
         if not blob.strip():
             continue
         for label, pid in projs.items():
@@ -197,7 +197,7 @@ def profile_links(nodes: list[dict], profiles: dict[str, dict]) -> list[dict]:
     out, seen = [], set()
     for name, info in profiles.items():
         pid = f'profile:{name}'
-        text = (info.get('text') or '').lower()
+        text = _hay(info.get('text'))
         for label, projid in projs.items():
             m = _root_dir_re(label, r'(?=[/\s`)\]|,;:$"]|$)').search(text)
             if not m:
@@ -313,10 +313,20 @@ def _bare(node_id: str) -> str:
 
 
 def _root_forms() -> tuple[str, ...]:
-    """The spellings a document may use for the estate root: absolute, and as `~/name`."""
+    """The spellings a document may use for the estate root, always with forward slashes.
+
+    Windows paths arrive with backslashes from ``str(Path)``; the matchers normalise the text
+    they read instead, so one posix-looking pattern works on every platform.
+    """
     if _ROOT is None:
         return ()
-    return tuple(dict.fromkeys([str(_ROOT), '~/' + _ROOT.name]))
+    forms = [str(_ROOT).replace('\\', '/'), '~/' + _ROOT.name]
+    return tuple(dict.fromkeys(forms))
+
+
+def _hay(text: str) -> str:
+    """Lowercased text with Windows separators folded, for path matching."""
+    return (text or '').lower().replace('\\', '/')
 
 
 def _root_any_re() -> re.Pattern:
@@ -350,7 +360,7 @@ def doc_paths(nodes: list[dict], docs: dict[str, list[str]], cap: int = 4) -> li
     for src, texts in docs.items():
         found = []
         for text in texts:
-            low = (text or '').lower()
+            low = _hay(text)
             for m in path_re.finditer(low):
                 tid = projs.get(m.group(1).rstrip('.,;:').lower())
                 if tid and tid != src:
@@ -388,7 +398,7 @@ def inventory_links(nodes: list[dict], docs: dict[str, list[str]], cap: int = 3)
         counts: Counter = Counter()
         snips: dict[str, str] = {}
         for text in texts:
-            low = (text or '').lower()
+            low = _hay(text)
             for label, tid in skills.items():
                 m = _token_re(label).search(low)
                 if not m or _bad_context(low, m.start(), m.end()):

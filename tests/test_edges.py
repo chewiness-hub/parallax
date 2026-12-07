@@ -171,6 +171,14 @@ def test_doc_paths_ignores_prose_without_an_address():
     assert not [x for x in e if x['t'] == 'proj:dashboard']
 
 
+def test_doc_paths_matches_windows_separators():
+    """Docs written on Windows use backslashes; the pattern is built from posix forms."""
+    docs = {'proj:receipts': ['the refresh lives in \\srv\\estate\\dashboard\\refresh.sh']}
+    e = edges.doc_paths(NODES, docs)
+    hit = [x for x in e if {x['s'], x['t']} == {'proj:receipts', 'proj:dashboard'}]
+    assert hit and hit[0]['evidence'] == 'measured'
+
+
 def test_inventory_links_needs_three_skills_in_the_file():
     nodes = NODES + [{'id': f'skill:{n}', 'label': n, 'kind': 'skill'}
                      for n in ('architecture-diagram', 'blocked-page-recovery')]

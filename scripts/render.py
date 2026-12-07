@@ -42,17 +42,17 @@ def inline(page: str, css: str, js: str, data: dict, art: str = ':root{--art:non
 def build(root: pathlib.Path = ROOT) -> tuple[pathlib.Path, int]:
     """Build parallax.html from web/ + parallax-data.json. Returns (path, byte length)."""
     web = root / 'web'
-    data = json.loads((root / 'parallax-data.json').read_text())
+    data = json.loads((root / 'parallax-data.json').read_text(encoding='utf-8'))
     html = inline(
-        (web / 'page.html').read_text(),
-        (web / 'style.css').read_text(),
-        (web / 'app.js').read_text(),
+        (web / 'page.html').read_text(encoding='utf-8'),
+        (web / 'style.css').read_text(encoding='utf-8'),
+        (web / 'app.js').read_text(encoding='utf-8'),
         data,
         art_style(root),
     )
     out = root / 'parallax.html'
     tmp = out.with_name(f'.{out.name}.{os.getpid()}.tmp')
-    tmp.write_text(html)
+    tmp.write_text(html, encoding='utf-8')   # never the platform default: Windows is cp1252
     os.replace(tmp, out)      # a concurrent request must never read a half-written page
     return out, len(html.encode())
 

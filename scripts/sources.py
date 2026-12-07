@@ -57,7 +57,7 @@ def load_usage(skills_dir: pathlib.Path) -> dict[str, dict]:
     """
     path = pathlib.Path(skills_dir) / '.usage.json'
     try:
-        raw = json.loads(path.read_text()) if path.exists() else {}
+        raw = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     except (OSError, ValueError):
         return {}
     if not isinstance(raw, dict):

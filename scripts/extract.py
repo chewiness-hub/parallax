@@ -110,7 +110,7 @@ def unit_facts(names: list[str]) -> dict[str, dict]:
 def write_atomic(path: Path, text: str) -> None:
     """Replace *path* in one step: a request must never be served a half-written file."""
     tmp = path.with_name(f'.{path.name}.{os.getpid()}.tmp')
-    tmp.write_text(text)
+    tmp.write_text(text, encoding='utf-8')
     os.replace(tmp, path)
 
 
