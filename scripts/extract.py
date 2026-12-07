@@ -485,6 +485,64 @@ def inferred_associations(nodes: list[dict], skill_text: dict[str, str]) -> list
     return out
 
 
+def doctor() -> int:
+    """Print what each source contributes, so a thin map explains itself.
+
+    Every check reads the same files the extractor does; none of them guess. The exit code is
+    0 when there is something to map and 1 when there is not, which makes it usable in CI or a
+    first-run script.
+    """
+    cfg = yaml.safe_load(read_text(H / 'config.yaml')) or {}
+    disabled = set(((cfg.get('skills') or {}).get('disabled')) or [])
+    skills = sources.load_skills(H / 'skills', disabled)
+    usage = sources.load_usage(H / 'skills')
+    ledger = [ln for ln in read_text(H / 'skills/.curator_ledger.jsonl').splitlines() if ln.strip()]
+    memory = [x for x in read_text(H / 'memories/MEMORY.md').split('\n§\n') if x.strip()]
+    user = [x for x in read_text(H / 'memories/USER.md').split('\n§\n') if x.strip()]
+    try:
+        jobs = json.loads(read_text(H / 'cron/jobs.json') or '{}').get('jobs') or []
+    except json.JSONDecodeError:
+        jobs = []
+    profiles = [p for p in (H / 'profiles').iterdir() if (p / 'skills').is_dir()] \
+        if (H / 'profiles').is_dir() else []
+    projects = [p for p in PROJECTS.iterdir() if p.resolve() != ROOT] if PROJECTS.is_dir() else []
+    has_systemd = bool(sh('systemctl', '--version'))
+    units = unit_rows(settings.UNIT_GLOB) if has_systemd else {}
+
+    rows = [
+        ('hermes home', H.is_dir(), str(H)),
+        ('skills', (H / 'skills').is_dir(), _count(len(skills), 'skill')),
+        ('usage', (H / 'skills/.usage.json').exists(), _count(len(usage), 'record')),
+        ('ledger', (H / 'skills/.curator_ledger.jsonl').exists(), _count(len(ledger), 'event')),
+        ('state.db', (H / 'state.db').exists(), ''),
+        ('memory', (H / 'memories/MEMORY.md').exists(), _count(len(memory), 'entry')),
+        ('user facts', (H / 'memories/USER.md').exists(), _count(len(user), 'entry')),
+        ('cron', (H / 'cron/jobs.json').exists(), _count(len(jobs), 'job')),
+        ('profiles', (H / 'profiles').is_dir(), _count(len(profiles), 'profile')),
+        ('project root', PROJECTS.is_dir(), _count(len(projects), 'entry')),
+        ('units', has_systemd, _count(len(units), 'unit') if has_systemd else 'no systemd here'),
+    ]
+
+    print(f'parallax --check\n  root   {PROJECTS}\n  hermes {H}\n')
+    for label, present, detail in rows:
+        print(f'  {label:<13} {"found" if present else "MISSING":<9} {detail}'.rstrip())
+
+    mappable = bool(skills or projects)
+    if mappable:
+        print('\nSomething to map: run scripts/extract.py, then scripts/render.py.')
+    else:
+        print('\nNothing to map. Point HERMES_HOME at your Hermes home and PARALLAX_ROOT at a '
+              'directory of projects.')
+    return 0 if mappable else 1
+
+
+def _count(n: int, noun: str) -> str:
+    if not n:
+        return 'none'
+    plural = {'entry': 'entries', 'category': 'categories'}.get(noun, noun + 's')
+    return f'{n} {noun if n == 1 else plural}'
+
+
 def day_range(start: date, end: date) -> list[str]:
     days, cur = [], start
     while cur <= end:
@@ -494,4 +552,12 @@ def day_range(start: date, end: date) -> list[str]:
 
 
 if __name__ == '__main__':
+    import argparse
+
+    ap = argparse.ArgumentParser(description='Extract a Hermes install into parallax-data.json.')
+    ap.add_argument('--check', action='store_true',
+                    help='report what each source contributes and exit; writes nothing')
+    args = ap.parse_args()
+    if args.check:
+        raise SystemExit(doctor())
     main()

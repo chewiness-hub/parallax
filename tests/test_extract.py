@@ -61,3 +61,28 @@ def test_main_survives_a_bare_install(tmp_path, monkeypatch):
     data = json.loads(out.read_text())
     assert data['nodes'] == [] and data['edges'] == []
     assert data['meta']['dates']
+
+
+def test_doctor_says_nothing_to_map_and_fails(tmp_path, monkeypatch, capsys):
+    home = tmp_path / 'home'
+    home.mkdir()
+    monkeypatch.setattr(extract, 'H', home)
+    monkeypatch.setattr(extract, 'PROJECTS', tmp_path / 'absent')
+    monkeypatch.setattr(extract, 'sh', lambda *a: '')
+    assert extract.doctor() == 1
+    printed = capsys.readouterr().out
+    assert 'MISSING' in printed and 'Nothing to map' in printed
+
+
+def test_doctor_finds_a_skill_and_passes(tmp_path, monkeypatch, capsys):
+    home = tmp_path / 'home'
+    d = home / 'skills' / 'cat' / 'one'
+    d.mkdir(parents=True)
+    (d / 'SKILL.md').write_text('---\nname: one\ndescription: x\n---\n# one\n')
+    (home / 'config.yaml').write_text('skills:\n  disabled: []\n')
+    monkeypatch.setattr(extract, 'H', home)
+    monkeypatch.setattr(extract, 'PROJECTS', tmp_path / 'absent')
+    monkeypatch.setattr(extract, 'sh', lambda *a: '')
+    assert extract.doctor() == 0
+    printed = capsys.readouterr().out
+    assert '1 skill' in printed and 'Something to map' in printed
